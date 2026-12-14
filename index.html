@@ -50,6 +50,7 @@ button:disabled{opacity:.5}
 <input id="password" type="password" placeholder="Adgangskode">
 <button onclick="signup()">Opret konto</button>
 <button class="secondary" onclick="login()">Log ind</button>
+<button class="secondary" onclick="resetPassword()">Glemt adgangskode?</button>
 </section>
 
 <div id="message" class="hidden"></div>
@@ -144,6 +145,26 @@ async function signup(){
  if(data.session){user=data.user;await start();}
  else msg("Konto oprettet! Tjek din e-mail og bekræft din konto. Log derefter ind her.");
 }
+ 
+async function resetPassword(){
+  const email = document.getElementById("email").value.trim();
+
+  if(!email){
+    msg("Indtast din e-mail først.");
+    return;
+  }
+
+  const {error} = await db.auth.resetPasswordForEmail(email, {
+    redirectTo: "https://75soft-app.vercel.app/"
+  });
+
+  if(error){
+    msg(error.message);
+  } else {
+    msg("Vi har sendt et nulstillingslink til din e-mail. Tjek også spam.");
+  }
+}
+
 async function login(){
  clearMsg();
  const {data,error}=await db.auth.signInWithPassword({

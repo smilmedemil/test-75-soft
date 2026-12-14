@@ -112,7 +112,7 @@ button:disabled{opacity:.5}
 const SUPABASE_URL = "https://whbxtksfovddquwbnebu.supabase.co"; = "DIN EGEN API URL";
 const SUPABASE_KEY = "DIN EGEN PUBLISHABLE KEY";
 
-const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
 
 const habits = [
  {key:"water",name:"Drik 2 liter vand",emoji:"💧"},
@@ -123,7 +123,7 @@ const habits = [
 ];
 
 let user=null, groupId=null, invite="", members=[], day=1, rows=[];
-
+const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 function msg(text){
  const el=document.getElementById("message");
  el.textContent=text;

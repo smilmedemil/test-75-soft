@@ -1,1 +1,278 @@
 
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>75 Soft Together ♡</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fff7fa;color:#684c59;font-family:Arial,sans-serif}
+header{background:#f4dce6;text-align:center;padding:30px 15px}
+h1{color:#995d79;margin:5px;font-size:32px}
+h2{color:#995d79}
+main{max-width:650px;margin:22px auto;padding:15px}
+.card{background:white;border-radius:20px;padding:20px;margin-bottom:16px;box-shadow:0 3px 15px #e9d8df}
+input{width:100%;padding:13px;border:1px solid #e6cbd7;border-radius:10px;margin:7px 0;font-size:15px}
+button{border:0;border-radius:12px;padding:13px 17px;background:#bd829d;color:white;font-size:15px;font-weight:bold;cursor:pointer;margin:4px 2px}
+button.secondary{background:#f0e2e9;color:#80566b}
+button:disabled{opacity:.5}
+.small{font-size:13px;color:#987b89}
+.hidden{display:none!important}
+.habit{display:flex;align-items:center;gap:12px;padding:14px 5px;border-bottom:1px solid #f1e7eb}
+.habit input{width:21px;height:21px;accent-color:#bd829d;margin:0}
+.habit label{flex:1}
+.progress{height:12px;background:#f0e2e9;border-radius:20px;overflow:hidden}
+.bar{height:100%;background:#bd829d;width:0%;transition:.2s}
+.stats{display:flex;gap:10px}
+.stats>div{flex:1;background:#fff0f5;padding:15px;border-radius:14px;text-align:center}
+.big{font-size:27px;font-weight:bold;color:#995d79}
+.daygrid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.day{padding:9px 2px;border-radius:9px;background:#f8edf2;text-align:center;font-size:13px;cursor:pointer}
+.day.done{background:#dcebdd;color:#426d48}
+.day.selected{outline:2px solid #bd829d}
+#message{padding:12px;border-radius:10px;background:#f8edf2;margin:10px 0;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<header>
+<div style="font-size:28px">🌸 🎀 🌸</div>
+<h1>75 SOFT TOGETHER</h1>
+<p>Small steps. Strong habits. Together.</p>
+</header>
+
+<main>
+<section id="auth" class="card">
+<h2>Velkommen 💗</h2>
+<p class="small">Opret en konto eller log ind.</p>
+<input id="email" type="email" placeholder="Din e-mail">
+<input id="password" type="password" placeholder="Adgangskode">
+<button onclick="signup()">Opret konto</button>
+<button class="secondary" onclick="login()">Log ind</button>
+</section>
+
+<div id="message" class="hidden"></div>
+
+<section id="setup" class="card hidden">
+<h2>Hej! Hvad skal vi kalde dig? 🌷</h2>
+<input id="displayName" placeholder="Dit navn">
+<button onclick="createGroup()">Opret vores challenge</button>
+<hr style="border:0;border-top:1px solid #eee">
+<h3>Har din ven allerede oprettet en?</h3>
+<input id="inviteCode" placeholder="Indtast invitationskode">
+<button onclick="joinGroup()">Deltag med kode</button>
+</section>
+
+<section id="app" class="hidden">
+<div class="card">
+<div style="display:flex;justify-content:space-between;align-items:center">
+<h2>Jeres challenge 💕</h2>
+<button class="secondary" onclick="logout()">Log ud</button>
+</div>
+<p id="groupName" class="small"></p>
+<div class="stats">
+<div><div class="big" id="myProgress">0/75</div><small>Dig</small></div>
+<div><div class="big" id="friendProgress">0/75</div><small id="friendName">Din ven</small></div>
+</div>
+<p class="small">Jeres gennemførte dage</p>
+<div class="progress"><div class="bar" id="groupBar"></div></div>
+</div>
+
+<div class="card">
+<h2>Din daglige tjekliste 🌸</h2>
+<p class="small">Vælg en dag og kryds dine vaner af.</p>
+<div style="display:flex;align-items:center;justify-content:space-between">
+<button class="secondary" onclick="changeDay(-1)">←</button>
+<strong id="dayTitle">Dag 1 / 75</strong>
+<button class="secondary" onclick="changeDay(1)">→</button>
+</div>
+<div id="habits"></div>
+<p id="dailyCount" class="small">0 af 5 gennemført</p>
+<div class="progress"><div class="bar" id="dailyBar"></div></div>
+</div>
+
+<div class="card">
+<h2>Jeres 75 dage 📅</h2>
+<p class="small">Grøn = du har gennemført alle fem vaner.</p>
+<div id="calendar" class="daygrid"></div>
+</div>
+
+<div class="card">
+<h2>Din ven 💗</h2>
+<div id="friendStatus">Afventer oplysninger...</div>
+<p class="small">Her kan du følge din vens gennemførte dage.</p>
+<button class="secondary" onclick="copyCode()">Kopiér invitationskode</button>
+<strong id="codeDisplay"></strong>
+</div>
+</section>
+</main>
+
+<script>
+const SUPABASE_URL = "DIN EGEN API URL";
+const SUPABASE_KEY = "DIN EGEN PUBLISHABLE KEY";
+
+const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+const habits = [
+ {key:"water",name:"Drik 2 liter vand",emoji:"💧"},
+ {key:"workout",name:"Træn én gang – mindst 30 minutter",emoji:"🏋️‍♀️"},
+ {key:"nutrition",name:"Spis sundt og varieret",emoji:"🥑"},
+ {key:"sleep",name:"Sov 7-9 timer",emoji:"🌙"},
+ {key:"selfcare",name:"10 minutters self-care",emoji:"🧴"}
+];
+
+let user=null, groupId=null, invite="", members=[], day=1, rows=[];
+
+function msg(text){
+ const el=document.getElementById("message");
+ el.textContent=text;
+ el.classList.remove("hidden");
+}
+function clearMsg(){
+ document.getElementById("message").classList.add("hidden");
+}
+function show(id){
+ ["auth","setup","app"].forEach(x=>document.getElementById(x).classList.add("hidden"));
+ document.getElementById(id).classList.remove("hidden");
+}
+async function signup(){
+ clearMsg();
+ const email=document.getElementById("email").value.trim();
+ const password=document.getElementById("password").value;
+ if(!email||password.length<6)return msg("Indtast e-mail og en adgangskode på mindst 6 tegn.");
+ const {data,error}=await db.auth.signUp({email,password});
+ if(error)return msg(error.message);
+ if(data.session){user=data.user;await start();}
+ else msg("Konto oprettet! Tjek din e-mail og bekræft din konto. Log derefter ind her.");
+}
+async function login(){
+ clearMsg();
+ const {data,error}=await db.auth.signInWithPassword({
+  email:document.getElementById("email").value.trim(),
+  password:document.getElementById("password").value
+ });
+ if(error)return msg(error.message);
+ user=data.user;
+ await start();
+}
+async function logout(){
+ await db.auth.signOut();
+ user=null;groupId=null;show("auth");
+}
+async function start(){
+ clearMsg();
+ const {data,error}=await db.from("challenge_members")
+ .select("group_id,user_id,display_name").eq("user_id",user.id);
+ if(error)return msg(error.message);
+ if(!data.length){show("setup");return;}
+ if(data.length>1)return msg("Du er medlem af flere grupper. Kontakt os for hjælp.");
+ groupId=data[0].group_id;
+ await loadGroup();
+ show("app");
+ await refresh();
+}
+async function createGroup(){
+ const name=document.getElementById("displayName").value.trim();
+ if(!name)return msg("Skriv dit navn først.");
+ const {data,error}=await db.rpc("create_challenge",{p_display_name:name});
+ if(error)return msg(error.message);
+ groupId=data.group_id;invite=data.invite_code;
+ await loadGroup();show("app");await refresh();
+}
+async function joinGroup(){
+ const name=document.getElementById("displayName").value.trim();
+ const code=document.getElementById("inviteCode").value.trim();
+ if(!name||!code)return msg("Skriv både dit navn og invitationskoden.");
+ const {data,error}=await db.rpc("join_challenge",{
+  p_invite_code:code,p_display_name:name
+ });
+ if(error)return msg(error.message);
+ groupId=data.group_id;
+ await loadGroup();show("app");await refresh();
+}
+async function loadGroup(){
+ const {data,error}=await db.from("challenge_members")
+ .select("group_id,user_id,display_name").eq("group_id",groupId);
+ if(error)return msg(error.message);
+ members=data;
+ const {data:g,error:e}=await db.from("challenge_groups")
+ .select("name,invite_code").eq("id",groupId).single();
+ if(e)return msg(e.message);
+ invite=g.invite_code;
+ document.getElementById("groupName").textContent=g.name;
+ document.getElementById("codeDisplay").textContent=invite;
+ const friend=members.find(m=>m.user_id!==user.id);
+ document.getElementById("friendName").textContent=friend?friend.display_name:"Din ven";
+ document.getElementById("friendStatus").textContent=friend?
+ friend.display_name+" er med i jeres challenge! 💗":
+ "Venter på din ven. Del invitationskoden!";
+}
+async function refresh(){
+ if(!groupId)return;
+ const {data,error}=await db.from("daily_checkins")
+ .select("*").eq("group_id",groupId);
+ if(error)return msg(error.message);
+ rows=data;
+ render();
+}
+function rowFor(uid,d){
+ return rows.find(r=>r.user_id===uid&&r.day===d);
+}
+function completedDays(uid){
+ return rows.filter(r=>r.user_id===uid&&habits.every(h=>r[h.key]===true)).length;
+}
+function render(){
+ const own=rowFor(user.id,day)||{};
+ document.getElementById("dayTitle").textContent=`Dag ${day} / 75`;
+ document.getElementById("habits").innerHTML=habits.map(h=>
+ `<div class="habit">
+ <input type="checkbox" id="${h.key}" ${own[h.key]?"checked":""}
+ onchange="saveHabit('${h.key}',this.checked)">
+ <label for="${h.key}">${h.emoji} ${h.name}</label>
+ </div>`).join("");
+ const n=habits.filter(h=>own[h.key]).length;
+ document.getElementById("dailyCount").textContent=`${n} af 5 gennemført`;
+ document.getElementById("dailyBar").style.width=(n/5*100)+"%";
+ const me=completedDays(user.id);
+ const friend=members.find(m=>m.user_id!==user.id);
+ const them=friend?completedDays(friend.user_id):0;
+ document.getElementById("myProgress").textContent=me+"/75";
+ document.getElementById("friendProgress").textContent=them+"/75";
+ document.getElementById("groupBar").style.width=((me+them)/150*100)+"%";
+ document.getElementById("calendar").innerHTML=Array.from({length:75},(_,i)=>{
+ const d=i+1,r=rowFor(user.id,d);
+ const done=r&&habits.every(h=>r[h.key]===true);
+ return `<div class="day ${done?"done":""} ${day===d?"selected":""}" onclick="selectDay(${d})">${d}${done?" ✓":""}</div>`;
+ }).join("");
+}
+async function saveHabit(key,value){
+ const current=rowFor(user.id,day)||{
+  group_id:groupId,user_id:user.id,day
+ };
+ current[key]=value;
+ const {error}=await db.from("daily_checkins").upsert(current,{
+  onConflict:"group_id,user_id,day"
+ });
+ if(error){msg(error.message);return;}
+ await refresh();
+}
+function selectDay(d){day=d;render();}
+function changeDay(n){day=Math.max(1,Math.min(75,day+n));render();}
+async function copyCode(){
+ try{
+ await navigator.clipboard.writeText(invite);
+ msg("Invitationskoden er kopieret: "+invite);
+ }catch(e){msg("Din invitationskode er: "+invite);}
+}
+db.auth.onAuthStateChange((event,session)=>{
+ if(event==="SIGNED_OUT"){show("auth");}
+});
+(async()=>{
+ const {data}=await db.auth.getSession();
+ if(data.session){user=data.session.user;await start();}
+})();
+setInterval(()=>{if(user&&groupId)refresh();},10000);
+</script>
+</body>
+</html>

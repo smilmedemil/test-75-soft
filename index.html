@@ -1,9 +1,10 @@
-
 <!DOCTYPE html>
 <html lang="da">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#f4dce6">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.webmanifest">
 <title>75 Soft Together ♡</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -33,6 +34,22 @@ button:disabled{opacity:.5}
 .day.done{background:#dcebdd;color:#426d48}
 .day.selected{outline:2px solid #bd829d}
 #message{padding:12px;border-radius:10px;background:#f8edf2;margin:10px 0;white-space:pre-wrap}
+.habit label b{display:inline-block;font-weight:normal}
+.habit .ven{font-size:12px;color:#80566b;background:#f8edf2;border-radius:20px;padding:4px 9px;white-space:nowrap;max-width:38%;overflow:hidden;text-overflow:ellipsis}
+.habit .ven.ja{background:#dcebdd;color:#35603b}
+textarea{width:100%;padding:13px;border:1px solid #e6cbd7;border-radius:10px;margin:7px 0;font:15px Arial,sans-serif;color:#684c59;resize:vertical}
+button.day{width:100%;margin:0;color:#684c59;font-weight:normal;line-height:1.35;min-height:46px}
+button.day.today{font-weight:bold;box-shadow:inset 0 0 0 2px #e3bccb}
+button.day:disabled{opacity:.55;cursor:default}
+button.valgt{background:#8f5873;color:white}
+#hilsen{background:#f4dce6;border-radius:14px;padding:14px;margin-top:12px;font-weight:bold}
+.citat{background:#fff0f5;border-radius:14px;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+button.link{background:none;color:#80566b;text-decoration:underline;padding:8px 0}
+:focus-visible{outline:3px solid #80566b;outline-offset:2px}
+.small{color:#80606f}
+button{background:#a5647f}
+.bar{background:#a5647f}
+@media(max-width:420px){main{padding:10px}.card{padding:16px}h1{font-size:26px}}
 </style>
 </head>
 <body>
@@ -46,23 +63,34 @@ button:disabled{opacity:.5}
 <section id="auth" class="card">
 <h2>Velkommen 💗</h2>
 <p class="small">Opret en konto eller log ind.</p>
-<input id="email" type="email" placeholder="Din e-mail">
-<input id="password" type="password" placeholder="Adgangskode">
+<input id="email" type="email" autocomplete="email" aria-label="Din e-mail" placeholder="Din e-mail">
+<input id="password" type="password" autocomplete="current-password" aria-label="Adgangskode" placeholder="Adgangskode">
 <button onclick="signup()">Opret konto</button>
 <button class="secondary" onclick="login()">Log ind</button>
 <button class="secondary" onclick="resetPassword()">Glemt adgangskode?</button>
 </section>
 
-<div id="message" class="hidden"></div>
+<section id="newpass" class="card hidden">
+<h2>Vælg en ny adgangskode 🔑</h2>
+<input id="newPassword" type="password" autocomplete="new-password" aria-label="Ny adgangskode" placeholder="Ny adgangskode">
+<button onclick="saveNewPassword()">Gem adgangskode</button>
+</section>
+
+<div id="message" class="hidden" role="status"></div>
 
 <section id="setup" class="card hidden">
 <h2>Hej! Hvad skal vi kalde dig? 🌷</h2>
-<input id="displayName" placeholder="Dit navn">
+<input id="displayName" maxlength="30" aria-label="Dit navn" placeholder="Dit navn">
+<div id="createBox">
+<label class="small" for="startDate">Første dag</label>
+<input id="startDate" type="date">
 <button onclick="createGroup()">Opret vores challenge</button>
 <hr style="border:0;border-top:1px solid #eee">
 <h3>Har din ven allerede oprettet en?</h3>
-<input id="inviteCode" placeholder="Indtast invitationskode">
+</div>
+<input id="inviteCode" autocomplete="off" aria-label="Invitationskode" placeholder="Indtast invitationskode">
 <button onclick="joinGroup()">Deltag med kode</button>
+<p><button class="link" onclick="logout()">Log ud</button></p>
 </section>
 
 <section id="app" class="hidden">
@@ -72,39 +100,56 @@ button:disabled{opacity:.5}
 <button class="secondary" onclick="logout()">Log ud</button>
 </div>
 <p id="groupName" class="small"></p>
+<p><strong id="statusLine"></strong></p>
 <div class="stats">
 <div><div class="big" id="myProgress">0/75</div><small>Dig</small></div>
 <div><div class="big" id="friendProgress">0/75</div><small id="friendName">Din ven</small></div>
 </div>
 <p class="small">Jeres gennemførte dage</p>
 <div class="progress"><div class="bar" id="groupBar"></div></div>
+<div id="hilsen" class="hidden"></div>
 </div>
 
 <div class="card">
 <h2>Din daglige tjekliste 🌸</h2>
-<p class="small">Vælg en dag og kryds dine vaner af.</p>
+<p class="small">Kryds dine vaner af. Misser du en dag, fortsætter du bare dagen efter.</p>
 <div style="display:flex;align-items:center;justify-content:space-between">
-<button class="secondary" onclick="changeDay(-1)">←</button>
-<strong id="dayTitle">Dag 1 / 75</strong>
-<button class="secondary" onclick="changeDay(1)">→</button>
+<button class="secondary" aria-label="Dagen før" onclick="changeDay(-1)">←</button>
+<div style="text-align:center"><strong id="dayTitle">Dag 1 / 75</strong><div id="dayDate" class="small"></div></div>
+<button class="secondary" aria-label="Dagen efter" onclick="changeDay(1)">→</button>
 </div>
 <div id="habits"></div>
 <p id="dailyCount" class="small">0 af 5 gennemført</p>
 <div class="progress"><div class="bar" id="dailyBar"></div></div>
+<p style="margin-bottom:0"><label for="note"><strong>Hvad lavede du? ✍️</strong></label></p>
+<textarea id="note" rows="2" maxlength="500" placeholder="Fx overkrop, gåtur eller en ny opskrift" onchange="saveNote(this.value)"></textarea>
 </div>
 
 <div class="card">
 <h2>Jeres 75 dage 📅</h2>
-<p class="small">Grøn = du har gennemført alle fem vaner.</p>
+<p class="small">Grøn = du har klaret alle fem vaner. 💗 = det har din ven.</p>
 <div id="calendar" class="daygrid"></div>
 </div>
 
 <div class="card">
 <h2>Din ven 💗</h2>
 <div id="friendStatus">Afventer oplysninger...</div>
-<p class="small">Her kan du følge din vens gennemførte dage.</p>
-<button class="secondary" onclick="copyCode()">Kopiér invitationskode</button>
-<strong id="codeDisplay"></strong>
+<div id="friendDay" class="hidden">
+<p id="friendNote" class="citat"></p>
+<button id="cheer-godt" class="secondary" onclick="cheer('godt')">Godt gået 👏</button>
+<button id="cheer-kom" class="secondary" onclick="cheer('kom')">Giv et skub 💪</button>
+<p id="cheerInfo" class="small"></p>
+</div>
+<div id="inviteBox">
+<p class="small">Send linket til din ven. Koden er <strong id="codeDisplay"></strong></p>
+<button onclick="shareInvite()">Del invitation</button>
+</div>
+</div>
+
+<div class="card">
+<label for="editStart"><strong>Første dag i jeres challenge</strong></label>
+<input id="editStart" type="date" onchange="saveStart(this.value)">
+<p class="small">Gælder for jer begge. Det, I har krydset af, bliver på samme dagnummer.</p>
 </div>
 </section>
 </main>
@@ -121,177 +166,227 @@ const habits = [
  {key:"selfcare",name:"10 minutters self-care",emoji:"🧴"}
 ];
 
-let user=null, groupId=null, invite="", members=[], day=1, rows=[];
-const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-function msg(text){
- const el=document.getElementById("message");
- el.textContent=text;
- el.classList.remove("hidden");
+let user=null, groupId=null, invite="", members=[], day=1, rows=[], cheers=[], startDate=null;
+let saving=0, lastToday=null, queue=Promise.resolve();
+let recovering=location.hash.includes("type=recovery");
+const HOME=location.origin+location.pathname;
+const $=id=>document.getElementById(id);
+
+// Invitationslinket huskes, også hvis man først skal bekræfte sin e-mail.
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+const linkCode=new URLSearchParams(location.search).get("kode");
+if(linkCode)store.set("kode",linkCode);
+
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+
+// Datoer regnes i UTC ud fra telefonens egen dato, så sommertid ikke flytter en dag.
+function today(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+const ms=s=>Date.parse(s+"T00:00:00Z");
+const todayNo=()=>Math.round((ms(today())-ms(startDate))/864e5)+1;
+const clamp=n=>Math.max(1,Math.min(75,n));
+const dateOf=d=>new Intl.DateTimeFormat("da-DK",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"}).format(ms(startDate)+(d-1)*864e5);
+
+function errText(e){
+ const t=(e.code||"")+" "+(e.message||e);
+ if(/invalid_credentials|Invalid login/i.test(t))return "Forkert e-mail eller adgangskode.";
+ if(/email_not_confirmed|not confirmed/i.test(t))return "Bekræft din e-mail med linket i din indbakke, og log så ind.";
+ if(/already/i.test(t)&&/regist|exists/i.test(t))return "Der findes allerede en konto med den e-mail. Log ind i stedet.";
+ if(/rate_limit|rate limit/i.test(t))return "Der er sendt for mange e-mails. Vent en time, og prøv igen.";
+ if(/same_password/i.test(t))return "Vælg en anden adgangskode end den gamle.";
+ if(/weak_password|at least/i.test(t))return "Vælg en længere adgangskode.";
+ if(/fetch|network/i.test(t))return "Ingen forbindelse. Tjek dit internet, og prøv igen.";
+ return e.message||String(e);
 }
-function clearMsg(){
- document.getElementById("message").classList.add("hidden");
-}
+function msg(text){$("message").textContent=text;$("message").classList.remove("hidden");}
+function clearMsg(){$("message").classList.add("hidden");}
 function show(id){
- ["auth","setup","app"].forEach(x=>document.getElementById(x).classList.add("hidden"));
- document.getElementById(id).classList.remove("hidden");
+ ["auth","newpass","setup","app"].forEach(x=>$(x).classList.add("hidden"));
+ $(id).classList.remove("hidden");
+ if(id==="setup"){$("startDate").value=$("startDate").value||today();$("inviteCode").value=$("inviteCode").value||store.get("kode")||"";$("createBox").classList.toggle("hidden",!!store.get("kode"));}
 }
+
 async function signup(){
  clearMsg();
- const email=document.getElementById("email").value.trim();
- const password=document.getElementById("password").value;
+ const email=$("email").value.trim(),password=$("password").value;
  if(!email||password.length<6)return msg("Indtast e-mail og en adgangskode på mindst 6 tegn.");
- const {data,error}=await db.auth.signUp({email,password});
- if(error)return msg(error.message);
+ const {data,error}=await db.auth.signUp({email,password,options:{emailRedirectTo:HOME}});
+ if(error)return msg(errText(error));
  if(data.session){user=data.user;await start();}
- else msg("Konto oprettet! Tjek din e-mail og bekræft din konto. Log derefter ind her.");
+ else msg("Tjek din e-mail, og bekræft din konto. Log derefter ind her. Har du allerede en konto, så log ind med den.");
 }
- 
 async function resetPassword(){
-  const email = document.getElementById("email").value.trim();
-
-  if(!email){
-    msg("Indtast din e-mail først.");
-    return;
-  }
-
-  const {error} = await db.auth.resetPasswordForEmail(email, {
-    redirectTo: "https://75soft-app.vercel.app/"
-  });
-
-  if(error){
-    msg(error.message);
-  } else {
-    msg("Vi har sendt et nulstillingslink til din e-mail. Tjek også spam.");
-  }
+ const email=$("email").value.trim();
+ if(!email)return msg("Indtast din e-mail først.");
+ const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:HOME});
+ msg(error?errText(error):"Vi har sendt et nulstillingslink til din e-mail. Tjek også spam.");
 }
-
+async function saveNewPassword(){
+ const password=$("newPassword").value;
+ if(password.length<6)return msg("Adgangskoden skal være på mindst 6 tegn.");
+ const {data,error}=await db.auth.updateUser({password});
+ if(error)return msg(errText(error));
+ recovering=false;user=data.user;$("newPassword").value="";
+ await start();msg("Din nye adgangskode er gemt.");
+}
 async function login(){
  clearMsg();
- const {data,error}=await db.auth.signInWithPassword({
-  email:document.getElementById("email").value.trim(),
-  password:document.getElementById("password").value
- });
- if(error)return msg(error.message);
- user=data.user;
- await start();
+ const {data,error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
+ if(error)return msg(errText(error));
+ $("password").value="";user=data.user;await start();
 }
-async function logout(){
- await db.auth.signOut();
- user=null;groupId=null;show("auth");
-}
+async function logout(){await db.auth.signOut({scope:"local"});}
+
 async function start(){
  clearMsg();
- const {data,error}=await db.from("challenge_members")
- .select("group_id,user_id,display_name").eq("user_id",user.id);
- if(error)return msg(error.message);
- if(!data.length){show("setup");return;}
- if(data.length>1)return msg("Du er medlem af flere grupper. Kontakt os for hjælp.");
- groupId=data[0].group_id;
- await loadGroup();
- show("app");
- await refresh();
+ const {data,error}=await db.from("challenge_members").select("group_id").eq("user_id",user.id);
+ if(error)return msg(errText(error));
+ if(!data.length)return show("setup");
+ await openGroup(data[0].group_id);
+}
+async function openGroup(id){
+ groupId=id;
+ if(!await loadGroup())return;
+ lastToday=todayNo();day=clamp(lastToday);
+ store.set("kode",null);
+ if(location.search)history.replaceState(null,"",location.pathname);
+ show("app");await refresh();
 }
 async function createGroup(){
- const name=document.getElementById("displayName").value.trim();
+ clearMsg();
+ const name=$("displayName").value.trim(),first=$("startDate").value;
  if(!name)return msg("Skriv dit navn først.");
+ if(!first)return msg("Vælg jeres første dag.");
  const {data,error}=await db.rpc("create_challenge",{p_display_name:name});
- if(error)return msg(error.message);
- groupId=data.group_id;invite=data.invite_code;
- await loadGroup();show("app");await refresh();
+ if(error)return msg(errText(error));
+ const {error:e}=await db.from("challenge_groups").update({start_date:first}).eq("id",data.group_id);
+ await openGroup(data.group_id);
+ if(e)msg("Startdatoen blev ikke gemt. Ret den nederst på siden.");
 }
 async function joinGroup(){
- const name=document.getElementById("displayName").value.trim();
- const code=document.getElementById("inviteCode").value.trim();
+ clearMsg();
+ const name=$("displayName").value.trim(),code=$("inviteCode").value.trim();
  if(!name||!code)return msg("Skriv både dit navn og invitationskoden.");
- const {data,error}=await db.rpc("join_challenge",{
-  p_invite_code:code,p_display_name:name
- });
- if(error)return msg(error.message);
- groupId=data.group_id;
- await loadGroup();show("app");await refresh();
+ const {data,error}=await db.rpc("join_challenge",{p_invite_code:code,p_display_name:name});
+ if(error)return msg(errText(error));
+ await openGroup(data.group_id);
 }
 async function loadGroup(){
- const {data,error}=await db.from("challenge_members")
- .select("group_id,user_id,display_name").eq("group_id",groupId);
- if(error)return msg(error.message);
- members=data;
- const {data:g,error:e}=await db.from("challenge_groups")
- .select("name,invite_code").eq("id",groupId).single();
- if(e)return msg(e.message);
- invite=g.invite_code;
- document.getElementById("groupName").textContent=g.name;
- document.getElementById("codeDisplay").textContent=invite;
- const friend=members.find(m=>m.user_id!==user.id);
- document.getElementById("friendName").textContent=friend?friend.display_name:"Din ven";
- document.getElementById("friendStatus").textContent=friend?
- friend.display_name+" er med i jeres challenge! 💗":
- "Venter på din ven. Del invitationskoden!";
+ const [m,g]=await Promise.all([
+  db.from("challenge_members").select("group_id,user_id,display_name").eq("group_id",groupId),
+  db.from("challenge_groups").select("name,invite_code,start_date").eq("id",groupId).single()]);
+ if(m.error||g.error){msg(errText(m.error||g.error));return false;}
+ members=m.data;invite=g.data.invite_code;startDate=g.data.start_date;
+ $("groupName").textContent=g.data.name;$("codeDisplay").textContent=invite;
+ if(document.activeElement!==$("editStart"))$("editStart").value=startDate;
+ return true;
 }
 async function refresh(){
- if(!groupId)return;
- const {data,error}=await db.from("daily_checkins")
- .select("*").eq("group_id",groupId);
- if(error)return msg(error.message);
- rows=data;
+ if(!groupId||saving)return;
+ const id=groupId;
+ const [r,c]=await Promise.all([
+  db.from("daily_checkins").select("*").eq("group_id",id),
+  db.from("cheers").select("*").eq("group_id",id)]);
+ if(id!==groupId||saving)return; // der er trykket imens; hentes igen, når det er gemt
+ if(r.error||c.error)return msg(errText(r.error||c.error));
+ rows=r.data;cheers=c.data;
+ const t=todayNo(); // ny dag efter midnat: følg med, hvis man stod på i dag
+ if(t!==lastToday){if(day===clamp(lastToday))day=clamp(t);lastToday=t;}
  render();
 }
-function rowFor(uid,d){
- return rows.find(r=>r.user_id===uid&&r.day===d);
-}
-function completedDays(uid){
- return rows.filter(r=>r.user_id===uid&&habits.every(h=>r[h.key]===true)).length;
-}
+const friend=()=>members.find(m=>m.user_id!==user.id);
+const rowFor=(uid,d)=>rows.find(r=>r.user_id===uid&&r.day===d);
+const count=(uid,d)=>{const r=rowFor(uid,d)||{};return habits.filter(h=>r[h.key]).length;};
+const completedDays=uid=>rows.filter(r=>r.user_id===uid&&habits.every(h=>r[h.key]===true)).length;
+
 function render(){
- const own=rowFor(user.id,day)||{};
- document.getElementById("dayTitle").textContent=`Dag ${day} / 75`;
- document.getElementById("habits").innerHTML=habits.map(h=>
- `<div class="habit">
- <input type="checkbox" id="${h.key}" ${own[h.key]?"checked":""}
- onchange="saveHabit('${h.key}',this.checked)">
+ const f=friend(),own=rowFor(user.id,day)||{},his=f&&rowFor(f.user_id,day)||{},t=todayNo(),future=day>t,fn=f?f.display_name:"Din ven";
+ const n=count(user.id,day),fnN=f?count(f.user_id,day):0;
+ $("dayTitle").textContent=`Dag ${day} / 75`+(day===t?" – i dag":"");
+ $("dayDate").textContent=dateOf(day);
+ const focus=document.activeElement&&document.activeElement.id;
+ $("habits").innerHTML=habits.map(h=>`<div class="habit">
+ <input type="checkbox" id="${h.key}" ${own[h.key]?"checked":""} ${future?"disabled":""} onchange="saveHabit('${h.key}',this.checked)">
  <label for="${h.key}">${h.emoji} ${h.name}</label>
- </div>`).join("");
- const n=habits.filter(h=>own[h.key]).length;
- document.getElementById("dailyCount").textContent=`${n} af 5 gennemført`;
- document.getElementById("dailyBar").style.width=(n/5*100)+"%";
- const me=completedDays(user.id);
- const friend=members.find(m=>m.user_id!==user.id);
- const them=friend?completedDays(friend.user_id):0;
- document.getElementById("myProgress").textContent=me+"/75";
- document.getElementById("friendProgress").textContent=them+"/75";
- document.getElementById("groupBar").style.width=((me+them)/150*100)+"%";
- document.getElementById("calendar").innerHTML=Array.from({length:75},(_,i)=>{
- const d=i+1,r=rowFor(user.id,d);
- const done=r&&habits.every(h=>r[h.key]===true);
- return `<div class="day ${done?"done":""} ${day===d?"selected":""}" onclick="selectDay(${d})">${d}${done?" ✓":""}</div>`;
+ ${f?`<span class="ven ${his[h.key]?"ja":""}">${esc(fn)} ${his[h.key]?"✓":"–"}</span>`:""}</div>`).join("");
+ if(habits.some(h=>h.key===focus))$(focus).focus({preventScroll:true});
+ $("dailyCount").textContent=future?"Dagen er ikke begyndt endnu.":`${n} af 5 gennemført`;
+ $("dailyBar").style.width=(n/5*100)+"%";
+ $("note").disabled=future;
+ if(document.activeElement!==$("note"))$("note").value=own.note||"";
+
+ const me=completedDays(user.id),them=f?completedDays(f.user_id):0;
+ $("myProgress").textContent=me+"/75";$("friendProgress").textContent=them+"/75";$("friendName").textContent=fn;
+ $("groupBar").style.width=((me+them)/150*100)+"%";
+ const td=clamp(t),a=5-count(user.id,td),b=f?5-count(f.user_id,td):5;
+ $("statusLine").textContent=t<1?(t===0?"I starter i morgen 🌷":`I starter om ${1-t} dage 🌷`):t>75?"75 dage er gået. Godt klaret, begge to! 🎀":
+  !f?(a?`Du mangler ${a} i dag.`:"Du er færdig i dag 🌸"):
+  !a&&!b?"I er begge færdige i dag 🎀":!a?`Du er færdig i dag. ${fn} mangler ${b}.`:!b?`${fn} er færdig i dag. Du mangler ${a}.`:`I dag: du mangler ${a}, ${fn} mangler ${b}.`;
+
+ const got=f&&cheers.find(c=>c.to_user===user.id&&c.day===td),sent=cheers.find(c=>c.from_user===user.id&&c.day===day);
+ $("hilsen").classList.toggle("hidden",!got);
+ if(got)$("hilsen").textContent=fn+": "+(got.kind==="godt"?"Godt gået i dag! 👏":"Kom nu, du kan godt nå det! 💪");
+ $("friendDay").classList.toggle("hidden",!f);$("inviteBox").classList.toggle("hidden",!!f);
+ $("friendStatus").textContent=!f?"Din ven er ikke med endnu.":future?`Dag ${day} er ikke begyndt endnu.`:`${fn} har klaret ${fnN} af 5 på dag ${day}.`;
+ $("friendNote").textContent=his.note||"";$("friendNote").classList.toggle("hidden",!his.note);
+ for(const k of["godt","kom"]){const b=$("cheer-"+k),on=!!sent&&sent.kind===k;b.disabled=future;b.classList.toggle("valgt",on);b.setAttribute("aria-pressed",on);}
+ $("cheerInfo").textContent=sent?`Sendt. ${fn} ser det i appen.`:"";
+
+ const sel=document.activeElement&&document.activeElement.dataset.d;
+ $("calendar").innerHTML=Array.from({length:75},(_,i)=>{
+  const d=i+1,done=count(user.id,d)===5,fd=f&&count(f.user_id,d)===5;
+  return `<button data-d="${d}" class="day ${done?"done":""} ${day===d?"selected":""} ${d===t?"today":""}" ${d>t?"disabled":""} aria-label="Dag ${d}${done?", du er færdig":""}${fd?", "+esc(fn)+" er færdig":""}" onclick="selectDay(${d})">${d}<br>${done?"✓":""}${fd?"💗":""}</button>`;
  }).join("");
+ if(sel){const b=document.querySelector(`[data-d="${sel}"]`);if(b)b.focus({preventScroll:true});}
 }
-async function saveHabit(key,value){
- const current=rowFor(user.id,day)||{
-  group_id:groupId,user_id:user.id,day
- };
- current[key]=value;
- const {error}=await db.from("daily_checkins").upsert(current,{
-  onConflict:"group_id,user_id,day"
+
+// Viser ændringen med det samme og gemmer i rækkefølge, så hurtige tryk ikke overskriver hinanden.
+function save(table,row,conflict,list){
+ const keys=conflict.split(","),old=list.find(x=>keys.every(k=>x[k]===row[k]));
+ if(old)Object.assign(old,row);else list.push({...row});
+ saving++;render();
+ queue=queue.then(async()=>{
+  let error;
+  try{({error}=await db.from(table).upsert(row,{onConflict:conflict}));}catch(e){error=e;}
+  saving--;
+  if(!saving)await refresh();
+  if(error)msg("Ikke gemt. "+errText(error));
  });
- if(error){msg(error.message);return;}
- await refresh();
 }
-function selectDay(d){day=d;render();}
-function changeDay(n){day=Math.max(1,Math.min(75,day+n));render();}
-async function copyCode(){
+const saveDay=(d,change)=>save("daily_checkins",{group_id:groupId,user_id:user.id,day:d,...change},"group_id,user_id,day",rows);
+function saveHabit(key,value){clearMsg();saveDay(day,{[key]:value});}
+function saveNote(value){saveDay(day,{note:value.trim()});}
+function cheer(kind){save("cheers",{group_id:groupId,from_user:user.id,to_user:friend().user_id,day,kind},"group_id,from_user,day",cheers);}
+async function saveStart(value){
+ if(!value||value===startDate)return;
+ const {error}=await db.from("challenge_groups").update({start_date:value}).eq("id",groupId);
+ if(error)return msg(errText(error));
+ startDate=value;lastToday=todayNo();day=clamp(lastToday);render();msg("Første dag er gemt.");
+}
+function selectDay(d){$("note").blur();day=d;render();$("dayTitle").scrollIntoView({block:"center"});}
+function changeDay(n){day=clamp(day+n);render();}
+async function shareInvite(){
+ const url=HOME+"?kode="+invite;
  try{
- await navigator.clipboard.writeText(invite);
- msg("Invitationskoden er kopieret: "+invite);
- }catch(e){msg("Din invitationskode er: "+invite);}
+  if(navigator.share)await navigator.share({title:"75 Soft Together",text:"Tag 75 Soft sammen med mig 🌸",url});
+  else{await navigator.clipboard.writeText(url);msg("Linket er kopieret: "+url);}
+ }catch(e){if(e.name!=="AbortError")msg("Send dette link til din ven: "+url);}
 }
-db.auth.onAuthStateChange((event,session)=>{
- if(event==="SIGNED_OUT"){show("auth");}
+
+db.auth.onAuthStateChange(event=>{
+ if(event==="SIGNED_OUT"){user=null;groupId=null;rows=[];cheers=[];$("note").value="";clearMsg();show("auth");}
+ if(event==="PASSWORD_RECOVERY"){recovering=true;show("newpass");}
 });
 (async()=>{
+ const linkError=new URLSearchParams(location.hash.slice(1)).get("error_code");
  const {data}=await db.auth.getSession();
+ if(recovering&&data.session)return show("newpass");
  if(data.session){user=data.session.user;await start();}
+ if(linkError)msg("Linket er udløbet eller allerede brugt. Bed om et nyt.");
 })();
-setInterval(()=>{if(user&&groupId)refresh();},10000);
+async function sync(){if(user&&groupId&&!document.hidden&&await loadGroup())await refresh();}
+setInterval(sync,10000);
+document.addEventListener("visibilitychange",sync);
 </script>
 </body>
 </html>
